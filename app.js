@@ -129,6 +129,15 @@
   }
   // กล่องที่ส่งแล้ว แสดงจนกว่าออเดอร์ในกล่องจะ "สำเร็จ"
   function sentBoxes(d) { return (d.boxes || []).filter(function (b) { return b.tracking && d.orders.some(function (o) { return o.boxNo === b.boxNo && o.status !== 'สำเร็จ'; }); }); }
+  // การ์ดย่อบนหน้า "ออเดอร์ของฉัน": กดแล้วไปหน้ากล่อง (ยอดรายสินค้า เลขบัญชี แนบสลิป)
+  function boxSummary(d, box) {
+    var pieces = mergeOrderLines(d.orders).filter(function (o) { return o.boxNo === box.boxNo; }).reduce(function (n, o) { return n + o.qty; }, 0);
+    var urgent = box.dueAt && new Date(box.dueAt).getTime() - Date.now() < 24 * 3600 * 1000;
+    return '<section class="bxcard" aria-label="ถึงไทยพร้อมส่ง ' + esc(box.boxNo) + '"><div class="bx-head"><h2>ถึงไทยพร้อมส่ง</h2><span class="stage s-' + (box.slipAt ? 'verify' : 'pay') + '">' + (box.slipAt ? 'รอตรวจสอบ' : 'รอชำระ') + '</span></div>' +
+      '<div class="bx-meta"><span>' + esc(box.boxNo) + ' · ' + pieces + ' ชิ้น</span>' + (box.dueAt ? '<span class="pay-due' + (urgent ? ' urgent' : '') + '">ภายใน ' + esc(dueText(box.dueAt)) + '</span>' : '') + '</div>' +
+      '<div class="bx-total mini"><span>ยอดโอน</span><strong>' + baht(box.totalSatang) + '</strong></div>' +
+      '<button type="button" class="btn block bx-go" data-act="box-open" data-no="' + esc(box.boxNo) + '">' + (box.slipAt ? 'ดูรายละเอียด' : 'ดูยอดและชำระเงิน') + '</button></section>';
+  }
   function openBoxes(d) { return (d.boxes || []).filter(function (b) { return !b.paid; }); }
   function etaText(day) {
     var m = String(day).match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -271,7 +280,7 @@
   // ---------- หน้าจอ ----------
   // กลับจากหน้ารายละเอียด/แก้ไขมาหน้าออเดอร์: คืนตำแหน่งที่เลื่อนไว้ (ไม่เด้งขึ้นบนสุด)
   function setScreen(name) {
-    var restore = name === 'my' && (S.screen === 'detail' || S.screen === 'edit') && S.myScrollY != null ? S.myScrollY : null;
+    var restore = name === 'my' && (S.screen === 'detail' || S.screen === 'edit' || S.screen === 'box') && S.myScrollY != null ? S.myScrollY : null;
     S.screen = name; S.error = ''; S.notice = ''; render();
     window.scrollTo(0, restore != null ? restore : 0);
     if (restore != null && name === 'my') { /* คงค่าไว้จนกว่าจะเปิดหน้ารายละเอียดครั้งต่อไป */ } else if (name !== 'detail' && name !== 'edit') S.myScrollY = null;
@@ -282,6 +291,7 @@
     var ttl = document.querySelector('.top-title'); if (ttl) ttl.textContent = S.screen === 'detail' ? 'รายละเอียดออเดอร์' : S.screen === 'cancel' ? 'ยกเลิกออเดอร์' : S.screen === 'edit' ? 'แก้ไขออเดอร์' : 'ออเดอร์ของฉัน';
     var onDetail = S.screen === 'detail' && S.detailCode && S.my;
     if (onDetail && ttl) ttl.textContent = 'Lot ' + S.detailCode;
+    if (S.screen === 'box' && ttl) ttl.textContent = S.boxNo;
     memberEl.hidden = onDetail ? false : !S.memberCode;
     memberEl.textContent = onDetail ? (S.detailTab === 'cancel' ? 'ยกเลิกแล้ว' : S.detailTab === 'refund' ? refundLabel(S.detailCode) : lotStageLabel(S.detailCode)) : S.memberCode;
     memberEl.classList.toggle('is-stage', !!onDetail);
@@ -792,18 +802,22 @@
       openBoxes(d).forEach(function (b) { if (b.dueAt && (!dueIso || b.dueAt < dueIso)) dueIso = b.dueAt; });
       var moreOpen = S.myMore || ['all', 'done', 'refund', 'cancel'].indexOf(S.myTab) >= 0;
       var payShown = counts.pay > 0 || counts.verify > 0;
+      // ยอดค้างมีแค่กล่องเดียว: แถบ "ที่ต้องชำระ" เปิดหน้ากล่องเลย ไม่ต้องมีการ์ดซ้ำ; หลายยอดจึงแสดงการ์ดย่อของกล่องใต้แถบ
+      var waitBoxes = openBoxes(d).filter(function (b) { return !b.tracking; });
+      var otherPay = ['pay', 'verify'].some(function (k) { return filterMyOrders(merged, d.billing, k).some(function (o) { return !o.boxState; }); });
+      var oneBox = waitBoxes.length === 1 && !otherPay ? waitBoxes[0] : null;
       function bbTile(k) {
         return '<button type="button" role="tab" class="bb-tile' + (S.myTab === k ? ' active' : '') + '" aria-selected="' + (S.myTab === k) + '" data-act="tab" data-tab="' + k + '">' + (counts[k] ? '<span class="bb-n">' + counts[k] + '</span>' : '') + ICONS[k] + '<span>' + esc(labelOf[k]) + '</span></button>';
       }
-      openBoxes(d).forEach(function (b) { if (!b.tracking && ['all', 'pay', 'new', 'ship'].indexOf(S.myTab) >= 0) html += boxCard(d, b); });
       sentBoxes(d).forEach(function (b) { if (['all', 'ship'].indexOf(S.myTab) >= 0) html += trackCard(d, b); });
       html += '<section class="buyblock" aria-label="การซื้อของฉัน"><div class="bb-head"><h2>การซื้อของฉัน</h2><button type="button" class="bb-more" data-act="more-tabs" aria-expanded="' + moreOpen + '">' + (moreOpen ? 'ย่อ' : 'ดูเพิ่มเติม') + ' <span aria-hidden="true">' + (moreOpen ? '‹' : '›') + '</span></button></div>' +
-        (payShown ? '<button type="button" role="tab" class="bb-pay' + (S.myTab === 'pay' ? ' active' : '') + '" aria-selected="' + (S.myTab === 'pay') + '" data-act="tab" data-tab="pay"><span class="bb-pay-ic">' + ICONS.pay + '</span><span class="bb-pay-txt"><b>ที่ต้องชำระ</b><small>' + (dueSatang > 0 ? '<strong>' + baht(dueSatang) + '</strong>' + (dueIso ? ' · ภายใน ' + esc(dueText(dueIso).replace(/ \d{1,2}:\d{2} น\.$/, '')) : '') : 'สลิปรอร้านตรวจสอบ') + '</small></span><span class="bb-chev" aria-hidden="true">›</span></button>' : '') +
+        (payShown ? '<button type="button" role="tab" class="bb-pay' + (S.myTab === 'pay' ? ' active' : '') + '" aria-selected="' + (S.myTab === 'pay') + '" ' + (oneBox ? 'data-act="box-open" data-no="' + esc(oneBox.boxNo) + '"' : 'data-act="tab" data-tab="pay"') + '><span class="bb-pay-ic">' + ICONS.pay + '</span><span class="bb-pay-txt"><b>ที่ต้องชำระ</b><small>' + (dueSatang > 0 ? '<strong>' + baht(dueSatang) + '</strong>' + (dueIso ? ' · ภายใน ' + esc(dueText(dueIso).replace(/ \d{1,2}:\d{2} น\.$/, '')) : '') : 'สลิปรอร้านตรวจสอบ') + '</small></span><span class="bb-chev" aria-hidden="true">›</span></button>' : '') +
         '<div class="bb-tiles" role="tablist">' + bbTile('new') + bbTile('ship') + bbTile('inbound') + '</div>' +
         (moreOpen ? '<div class="bb-chips" role="tablist">' + ['all', 'done', 'refund', 'cancel'].map(function (k) {
           var n = k === 'refund' ? refundPending : 0;
           return '<button type="button" role="tab" class="bb-chip' + (S.myTab === k ? ' active' : '') + '" aria-selected="' + (S.myTab === k) + '" data-act="tab" data-tab="' + k + '">' + esc(labelOf[k]) + (n ? '<span class="bb-chip-n">' + n + '</span>' : '') + '</button>';
         }).join('') + '</div>' : '') + '</section>';
+      if (!oneBox && ['all', 'pay', 'verify'].indexOf(S.myTab) >= 0) waitBoxes.forEach(function (b) { html += boxSummary(d, b); });
       var shown = filterMyOrders(merged, d.billing, S.myTab);
       var STAGE_ORDER = ['pay', 'verify', 'new', 'ship', 'inbound', 'done', 'refund', 'cancel'];
       var payState = paymentStateByPreorder(d.billing);
@@ -888,6 +902,13 @@
     },
 
     // หน้า "รายละเอียดออเดอร์" ของ Lot หนึ่ง (แตะหัวการ์ด Lot ในหน้าออเดอร์ของฉัน)
+    box: function () {
+      var d = S.my;
+      if (!d) return SCREENS.loading();
+      var b = (d.boxes || []).filter(function (x) { return x.boxNo === S.boxNo; })[0];
+      var card = !b ? '<p class="muted center">ไม่พบกล่องนี้</p>' : b.tracking ? trackCard(d, b) : b.paid ? '<p class="muted center">ชำระแล้ว รอร้านจัดส่ง</p>' : boxCard(d, b);
+      return errBanner() + card + '<button class="btn block" data-act="detail-back">กลับ</button>';
+    },
     detail: function () {
       var d = S.my, code = S.detailCode;
       if (!d) return SCREENS.loading();
@@ -1501,7 +1522,7 @@
   }, true);
 
   var topBack = document.querySelector('[data-top-back]');
-  if (topBack) topBack.addEventListener('click', function () { if (S.screen === 'detail' || S.screen === 'cancel' || S.screen === 'edit') { S.cancel = null; S.editPage = null; setScreen('my'); return; } setScreen('order'); refreshTotal(); loadBootstrap().then(function () { if (S.screen === 'order') { render(); refreshTotal(); } }).catch(function () {}); });
+  if (topBack) topBack.addEventListener('click', function () { if (S.screen === 'detail' || S.screen === 'cancel' || S.screen === 'edit' || S.screen === 'box') { S.cancel = null; S.editPage = null; setScreen('my'); return; } setScreen('order'); refreshTotal(); loadBootstrap().then(function () { if (S.screen === 'order') { render(); refreshTotal(); } }).catch(function () {}); });
   // ปัดจากขอบซ้ายไปขวา = ย้อนกลับ (เหมือนปุ่ม ‹) ใช้ในหน้าออเดอร์ของฉัน/รายละเอียด/แก้ไข/ยกเลิก
   (function () {
     var sx = 0, sy = 0, st = 0, tracking = false;
@@ -1572,6 +1593,7 @@
     else if (act === 'del-bg') { if (ev.target === t) { S.delAsk = null; keepScroll(); } }
     else if (act === 'del-yes') deleteLine();
     else if (act === 'detail-back') { setScreen('my'); }
+    else if (act === 'box-open') { S.myScrollY = window.scrollY; S.boxNo = t.getAttribute('data-no'); setScreen('box'); }
     else if (act === 'cancel-no') { S.confirmCancel = ''; var y2 = window.scrollY; render(); window.scrollTo(0, y2); }
     else if (act === 'cancel-yes') cancelLine(t.getAttribute('data-k'));
     else if (act === 'my') showMy();

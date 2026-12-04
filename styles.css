@@ -467,19 +467,23 @@ h1, h2, .g-title, .pay-amt, .ref-amt, .tab-title, .pb-txt strong, .tile-pay .til
 .top-back, .top-title { display: none; }
 body[data-screen="my"] .brand { display: none; }
 body[data-screen="detail"] .brand { display: none; }
+body[data-screen="box"] .brand { display: none; }
 body[data-screen="cancel"] .brand { display: none; }
 body[data-screen="edit"] .brand { display: none; }
 body[data-screen="my"] .top-back { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-left: -8px; border: 0; background: none; color: var(--ink); font-size: 30px; line-height: 1; cursor: pointer; border-radius: 999px; }
 body[data-screen="detail"] .top-back { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-left: -8px; border: 0; background: none; color: var(--ink); font-size: 30px; line-height: 1; cursor: pointer; border-radius: 999px; }
+body[data-screen="box"] .top-back { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-left: -8px; border: 0; background: none; color: var(--ink); font-size: 30px; line-height: 1; cursor: pointer; border-radius: 999px; }
 body[data-screen="cancel"] .top-back { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-left: -8px; border: 0; background: none; color: var(--ink); font-size: 30px; line-height: 1; cursor: pointer; border-radius: 999px; }
 body[data-screen="edit"] .top-back { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-left: -8px; border: 0; background: none; color: var(--ink); font-size: 30px; line-height: 1; cursor: pointer; border-radius: 999px; }
 body[data-screen="my"] .top-title { display: inline-flex; align-items: center; gap: 8px; flex: 1; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 19px; }
 body[data-screen="detail"] .top-title { display: inline-flex; align-items: center; gap: 8px; flex: 1; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 19px; }
+body[data-screen="box"] .top-title { display: inline-flex; align-items: center; gap: 8px; flex: 1; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 19px; }
 body[data-screen="cancel"] .top-title { display: inline-flex; align-items: center; gap: 8px; flex: 1; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 19px; }
 body[data-screen="edit"] .top-title { display: inline-flex; align-items: center; gap: 8px; flex: 1; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 19px; }
 body[data-screen="my"] .top-title::before { content: ''; width: 22px; height: 22px; background: var(--accent); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='7' cy='13' rx='3' ry='4' fill='black'/%3E%3Cellipse cx='25' cy='13' rx='3' ry='4' fill='black'/%3E%3Cellipse cx='12.5' cy='7' rx='3' ry='4.2' fill='black'/%3E%3Cellipse cx='19.5' cy='7' rx='3' ry='4.2' fill='black'/%3E%3Cpath d='M16 14c-5 0-9 4.5-9 8.5C7 26 9.5 28 12 28c1.8 0 2.6-.9 4-.9s2.2.9 4 .9c2.5 0 5-2 5-5.5 0-4-4-8.5-9-8.5z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='7' cy='13' rx='3' ry='4' fill='black'/%3E%3Cellipse cx='25' cy='13' rx='3' ry='4' fill='black'/%3E%3Cellipse cx='12.5' cy='7' rx='3' ry='4.2' fill='black'/%3E%3Cellipse cx='19.5' cy='7' rx='3' ry='4.2' fill='black'/%3E%3Cpath d='M16 14c-5 0-9 4.5-9 8.5C7 26 9.5 28 12 28c1.8 0 2.6-.9 4-.9s2.2.9 4 .9c2.5 0 5-2 5-5.5 0-4-4-8.5-9-8.5z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; }
 body[data-screen="my"] .member { margin-left: 0; }
 body[data-screen="detail"] .member { margin-left: 0; }
+body[data-screen="box"] .member { margin-left: 0; }
 body[data-screen="cancel"] .member { margin-left: 0; }
 body[data-screen="edit"] .member { margin-left: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -931,6 +935,7 @@ body.ttl-hide #lot-now{opacity:1;pointer-events:auto}
 .cx-btns { display: flex; gap: 12px; margin: 8px 0 24px; }
 .cx-btns .btn { flex: 1; }
 body[data-screen="detail"] #app, body[data-screen="cancel"] #app, body[data-screen="edit"] #app { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+body[data-screen="box"] #app { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
 .cx-row input[type=checkbox] { width: 24px; height: 24px; min-width: 24px; max-width: 24px; min-height: 24px; padding: 0; box-sizing: border-box; flex: none; }
 .cx-reason input[type=radio] { width: 22px; height: 22px; min-width: 22px; min-height: 22px; padding: 0; flex: none; }
 
@@ -1189,6 +1194,7 @@ details.group[data-scope="my"][open] { padding-bottom: 14px; }
 
 /* ชื่อหน้าชิดซ้ายถัดจากปุ่มย้อนกลับ ตาม Design (ไม่มีรอยเท้า) */
 body[data-screen="my"] .top-title, body[data-screen="detail"] .top-title, body[data-screen="cancel"] .top-title, body[data-screen="edit"] .top-title { justify-content: flex-start; margin-left: -4px; }
+body[data-screen="box"] .top-title { justify-content: flex-start; margin-left: -4px; }
 body[data-screen="my"] .top-title::before { display: none; }
 body[data-screen="my"] .top-title { margin-left: -8px; }
 
@@ -1331,3 +1337,5 @@ body[data-screen="my"] #app > .empty { flex: 1 1 auto; min-height: 0; padding: 0
 .trk .pb-no { font-size: 19px; font-weight: 700; letter-spacing: .5px; overflow-wrap: anywhere; }
 .trk .pb-copy { flex: none; border: 0; border-radius: 999px; padding: 5px 14px; background: var(--accent-soft); color: var(--accent-dark); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .bxcard .trk-go { display: flex; justify-content: center; margin-top: 10px; background: var(--accent-dark); color: var(--on-accent); text-decoration: none; }
+.bxcard .bx-total.mini { border-top: 0; padding-top: 0; margin-top: 8px; }
+.bxcard .bx-go { margin: 10px 0 0; background: var(--accent-dark); color: var(--on-accent); }

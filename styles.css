@@ -1326,3 +1326,8 @@ body[data-screen="my"] #app > .empty { flex: 1 1 auto; min-height: 0; padding: 0
 .itag { display: inline-block; align-self: flex-start; justify-self: start; width: fit-content; margin-top: 6px; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; }
 .itag.ready { background: var(--ok-bg); color: var(--ok); }
 .itag.wait { background: #DDEBFB; color: #1D5BA3; }
+
+.trk { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--surface, #fff); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+.trk .pb-no { font-size: 19px; font-weight: 700; letter-spacing: .5px; overflow-wrap: anywhere; }
+.trk .pb-copy { flex: none; border: 0; border-radius: 999px; padding: 5px 14px; background: var(--accent-soft); color: var(--accent-dark); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.bxcard .trk-go { display: flex; justify-content: center; margin-top: 10px; background: var(--accent-dark); color: var(--on-accent); text-decoration: none; }

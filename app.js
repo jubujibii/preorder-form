@@ -77,7 +77,7 @@
   // ---------- กล่องส่ง ("ถึงไทยพร้อมส่ง") ----------
   function withBoxState(res) {
     var by = {};
-    (res.boxes || []).forEach(function (b) { by[b.boxNo] = b.paid ? 'ship' : b.slipAt ? 'verify' : 'pay'; });
+    (res.boxes || []).forEach(function (b) { by[b.boxNo] = b.tracking ? '' : b.paid ? 'ship' : b.slipAt ? 'verify' : 'pay'; });
     (res.orders || []).forEach(function (o) { o.boxState = o.boxNo ? by[o.boxNo] || '' : ''; });
     return res;
   }
@@ -120,6 +120,15 @@
       '<div class="bx-total"><span>ยอดโอน</span><strong>' + baht(box.totalSatang) + '</strong></div>' +
       (S.slipErr[sk] && !busy ? '<div class="slip-fail" role="alert"><strong>⚠ แนบสลิปไม่สำเร็จ</strong><span>' + esc(S.slipErr[sk]) + '</span></div>' : '') + act + '</section>';
   }
+  function trackCard(d, box) {
+    var pieces = mergeOrderLines(d.orders).filter(function (o) { return o.boxNo === box.boxNo; }).reduce(function (n, o) { return n + o.qty; }, 0);
+    return '<section class="bxcard" aria-label="ส่งของแล้ว ' + esc(box.boxNo) + '"><div class="bx-head"><h2>ส่งของแล้ว</h2><span class="stage s-ship">SPX Express</span></div>' +
+      '<div class="bx-meta"><span>' + esc(box.boxNo) + ' · ' + pieces + ' ชิ้น</span></div>' +
+      '<div class="trk"><span class="pb-no">' + esc(box.tracking) + '</span><button type="button" class="pb-copy" data-act="copy-track" data-no="' + esc(box.tracking) + '">คัดลอก</button></div>' +
+      '<a class="btn block trk-go" target="_blank" rel="noopener" href="https://spx.co.th/track?' + encodeURIComponent(box.tracking) + '">ติดตามพัสดุ</a></section>';
+  }
+  // กล่องที่ส่งแล้ว แสดงจนกว่าออเดอร์ในกล่องจะ "สำเร็จ"
+  function sentBoxes(d) { return (d.boxes || []).filter(function (b) { return b.tracking && d.orders.some(function (o) { return o.boxNo === b.boxNo && o.status !== 'สำเร็จ'; }); }); }
   function openBoxes(d) { return (d.boxes || []).filter(function (b) { return !b.paid; }); }
   function etaText(day) {
     var m = String(day).match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -221,6 +230,7 @@
         res.orders[0].status = res.orders[1].status = 'ถึงไทย'; res.orders[0].boxNo = res.orders[1].boxNo = 'BOX001';
         res.orders[2].status = 'ออกจากจีน'; res.orders.forEach(function (o) { o.canCancel = false; });
         res.boxes = [{ boxNo: 'BOX001', totalSatang: 51300, importSatang: 47400, shipSatang: 3900, items: [{ productId: '090426-P01', importSatang: 23000 }, { productId: '090426-P02', importSatang: 24400 }], paid: params.get('box') === 'paid', slipAt: mockDb.slip[2] || null, dueAt: mockDb.slip[2] ? null : new Date(Date.now() + 20 * 3600 * 1000).toISOString() }];
+        if (params.get('box') === 'sent') { res.boxes[0].paid = true; res.boxes[0].tracking = 'TH12345678901X'; res.orders[0].status = res.orders[1].status = 'ส่งแล้ว'; }
       }
       if (params.get('refund')) {
         res.billing[0].round1 = { totalSatang: 54000, paid: true, slipAt: null };
@@ -785,7 +795,8 @@
       function bbTile(k) {
         return '<button type="button" role="tab" class="bb-tile' + (S.myTab === k ? ' active' : '') + '" aria-selected="' + (S.myTab === k) + '" data-act="tab" data-tab="' + k + '">' + (counts[k] ? '<span class="bb-n">' + counts[k] + '</span>' : '') + ICONS[k] + '<span>' + esc(labelOf[k]) + '</span></button>';
       }
-      openBoxes(d).forEach(function (b) { if (['all', 'pay', 'new', 'ship'].indexOf(S.myTab) >= 0) html += boxCard(d, b); });
+      openBoxes(d).forEach(function (b) { if (!b.tracking && ['all', 'pay', 'new', 'ship'].indexOf(S.myTab) >= 0) html += boxCard(d, b); });
+      sentBoxes(d).forEach(function (b) { if (['all', 'ship'].indexOf(S.myTab) >= 0) html += trackCard(d, b); });
       html += '<section class="buyblock" aria-label="การซื้อของฉัน"><div class="bb-head"><h2>การซื้อของฉัน</h2><button type="button" class="bb-more" data-act="more-tabs" aria-expanded="' + moreOpen + '">' + (moreOpen ? 'ย่อ' : 'ดูเพิ่มเติม') + ' <span aria-hidden="true">' + (moreOpen ? '‹' : '›') + '</span></button></div>' +
         (payShown ? '<button type="button" role="tab" class="bb-pay' + (S.myTab === 'pay' ? ' active' : '') + '" aria-selected="' + (S.myTab === 'pay') + '" data-act="tab" data-tab="pay"><span class="bb-pay-ic">' + ICONS.pay + '</span><span class="bb-pay-txt"><b>ที่ต้องชำระ</b><small>' + (dueSatang > 0 ? '<strong>' + baht(dueSatang) + '</strong>' + (dueIso ? ' · ภายใน ' + esc(dueText(dueIso).replace(/ \d{1,2}:\d{2} น\.$/, '')) : '') : 'สลิปรอร้านตรวจสอบ') + '</small></span><span class="bb-chev" aria-hidden="true">›</span></button>' : '') +
         '<div class="bb-tiles" role="tablist">' + bbTile('new') + bbTile('ship') + bbTile('inbound') + '</div>' +
@@ -927,6 +938,7 @@
       }
       var splitHtml = !ended && !deadTab && bd && bd.round1 && goodsTotal > 0 && bd.round1.totalSatang > goodsTotal ? '<div class="pay-split dsplit"><div><span>ค่าสินค้า (' + live.length + ' รายการ)</span><b>' + baht(goodsTotal) + '</b></div><div><span>ค่าส่งในจีน</span><b>' + baht(bd.round1.totalSatang - goodsTotal) + '</b></div></div>' : '';
       var boxHtml = ended || deadTab ? '' : openBoxes(d).filter(function (b) { return mine.some(function (o) { return o.boxNo === b.boxNo; }); }).map(function (b) { return boxCard(d, b); }).join('');
+      boxHtml += sentBoxes(d).filter(function (b) { return mine.some(function (o) { return o.boxNo === b.boxNo; }); }).map(function (b) { return trackCard(d, b); }).join('');
       return boxHtml + arrivalBar(mine) + (function () { var t = lotTimeline(live, lotPaid(d.billing, code)); return t ? '<section class="dcard dtl">' + t + '</section>' : ''; })() +
         (function () {
           if (ended) return '';
@@ -1537,6 +1549,7 @@
     else if (act === 'more') goOrder();
     else if (act === 'refresh') refreshProducts();
     else if (act === 'refresh-my') refreshMy();
+    else if (act === 'copy-track') { copyText(t.getAttribute('data-no'), 'คัดลอกเลขพัสดุแล้ว ✓'); }
     else if (act === 'copy-acct') { var pi = (S.my && S.my.paymentInfo) || ''; var m = pi.match(/\d[\d\- ]{6,}\d/); copyText(m ? m[0].replace(/[\s-]/g, '') : pi, m ? 'คัดลอกเลขบัญชีแล้ว ✓' : 'คัดลอกข้อมูลชำระเงินแล้ว ✓'); }
     else if (act === 'more-tabs') { S.myMore = !S.myMore; keepScroll(); }
     else if (act === 'pay-detail') { var pc = t.getAttribute('data-code'); S.payDetail[pc] = !S.payDetail[pc]; keepScroll(); }

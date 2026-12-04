@@ -1370,3 +1370,4 @@ label:has(> .slip-input:focus-visible) { outline: 3px solid var(--ink); outline-
 .buyblock .bb-pay, .buyblock .bb-pay.active, .mybuy .tile-pay, .mybuy .tile-pay.active, .mybuy .tile.tile-pay.active { background: #FFF6D9; border-color: #F2C14E; }
 .buyblock .bb-pay { box-shadow: 0 0 0 3px rgba(242,193,78,.25); }
 .brand .brand-paw { background: #F2C14E; }
+.dv .arr { padding: 0 0 10px; }

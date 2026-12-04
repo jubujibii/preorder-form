@@ -178,8 +178,8 @@
   }
   function deliverySection(d, lines) {
     var groups = deliveryGroups(d, lines);
-    return '<section class="dcard dv"><h2 class="dtitle">การจัดส่ง</h2>' + groups.map(function (g, i) {
-      return '<div class="dv-item">' + (groups.length > 1 ? '<small>ชุดที่ ' + (i + 1) + ' จาก ' + groups.length + '</small>' : '') + '<strong>' + esc(g.title) + '</strong><p>' + g.items.map(esc).join('<br>') + '</p><div class="dv-bar"><i style="width:' + g.pct + '%"></i></div>' +
+    return '<section class="dcard dv"><h2 class="dtitle">การจัดส่ง</h2>' + arrivalBar(lines, true) + groups.map(function (g, i) {
+      return '<div class="dv-item">' + (groups.length > 1 ? '<small>ชุดที่ ' + (i + 1) + ' จาก ' + groups.length + '</small>' : '') + '<strong>' + esc(g.title) + '</strong><p>' + g.items.map(esc).join('<br>') + '</p>' +
         (g.box && g.box.tracking ? trackRows(g.box) : g.box && !g.box.paid ? payBoxBtn(g.box) : '') + '</div>';
     }).join('') + '</section>';
   }

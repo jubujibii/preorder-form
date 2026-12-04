@@ -802,7 +802,7 @@
       openBoxes(d).forEach(function (b) { if (b.dueAt && (!dueIso || b.dueAt < dueIso)) dueIso = b.dueAt; });
       var moreOpen = S.myMore || ['all', 'done', 'refund', 'cancel'].indexOf(S.myTab) >= 0;
       var payShown = counts.pay > 0 || counts.verify > 0;
-      // ยอดค้างมีแค่กล่องเดียว: แถบ "ที่ต้องชำระ" เปิดหน้ากล่องเลย ไม่ต้องมีการ์ดซ้ำ; หลายยอดจึงแสดงการ์ดย่อของกล่องใต้แถบ
+      // ยอดค้างมีแค่กล่องเดียว: ไม่ต้องมีการ์ดซ้ำ (แถบ "ที่ต้องชำระ" พาไปรายการ แล้วเปิด Lot เพื่อชำระ); หลายยอดจึงแสดงการ์ดย่อของกล่องใต้แถบ
       var waitBoxes = openBoxes(d).filter(function (b) { return !b.tracking; });
       var otherPay = ['pay', 'verify'].some(function (k) { return filterMyOrders(merged, d.billing, k).some(function (o) { return !o.boxState; }); });
       var oneBox = waitBoxes.length === 1 && !otherPay ? waitBoxes[0] : null;
@@ -811,7 +811,7 @@
       }
       sentBoxes(d).forEach(function (b) { if (['all', 'ship'].indexOf(S.myTab) >= 0) html += trackCard(d, b); });
       html += '<section class="buyblock" aria-label="การซื้อของฉัน"><div class="bb-head"><h2>การซื้อของฉัน</h2><button type="button" class="bb-more" data-act="more-tabs" aria-expanded="' + moreOpen + '">' + (moreOpen ? 'ย่อ' : 'ดูเพิ่มเติม') + ' <span aria-hidden="true">' + (moreOpen ? '‹' : '›') + '</span></button></div>' +
-        (payShown ? '<button type="button" role="tab" class="bb-pay' + (S.myTab === 'pay' ? ' active' : '') + '" aria-selected="' + (S.myTab === 'pay') + '" ' + (oneBox ? 'data-act="box-open" data-no="' + esc(oneBox.boxNo) + '"' : 'data-act="tab" data-tab="pay"') + '><span class="bb-pay-ic">' + ICONS.pay + '</span><span class="bb-pay-txt"><b>ที่ต้องชำระ</b><small>' + (dueSatang > 0 ? '<strong>' + baht(dueSatang) + '</strong>' + (dueIso ? ' · ภายใน ' + esc(dueText(dueIso).replace(/ \d{1,2}:\d{2} น\.$/, '')) : '') : 'สลิปรอร้านตรวจสอบ') + '</small></span><span class="bb-chev" aria-hidden="true">›</span></button>' : '') +
+        (payShown ? '<button type="button" role="tab" class="bb-pay' + (S.myTab === 'pay' ? ' active' : '') + '" aria-selected="' + (S.myTab === 'pay') + '" data-act="tab" data-tab="pay"><span class="bb-pay-ic">' + ICONS.pay + '</span><span class="bb-pay-txt"><b>ที่ต้องชำระ</b><small>' + (dueSatang > 0 ? '<strong>' + baht(dueSatang) + '</strong>' + (dueIso ? ' · ภายใน ' + esc(dueText(dueIso).replace(/ \d{1,2}:\d{2} น\.$/, '')) : '') : 'สลิปรอร้านตรวจสอบ') + '</small></span><span class="bb-chev" aria-hidden="true">›</span></button>' : '') +
         '<div class="bb-tiles" role="tablist">' + bbTile('new') + bbTile('ship') + bbTile('inbound') + '</div>' +
         (moreOpen ? '<div class="bb-chips" role="tablist">' + ['all', 'done', 'refund', 'cancel'].map(function (k) {
           var n = k === 'refund' ? refundPending : 0;

@@ -207,11 +207,13 @@
   }
   function stageTagLabel(key, label, billing, code) {
     var b = (billing || []).filter(function (x) { return x.preorderCode === code; })[0];
-    if (key === 'new') return b && b.round1 && b.round1.paid ? 'รอแจ้งยอดรอบ 2' : label + ' รอบ 1'; // ถึงไทยแล้วแต่ร้านยังไม่แจ้งยอดรอบ 2 = รอบ 2
+    if (key === 'new' && !(b && b.round1 && b.round1.paid)) return label + ' รอบ 1';
     if (key === 'pay') return 'รอชำระ'; // ตาม Design: ป้ายเทาน้ำตาล รอชำระ
-    if (key !== 'ship') return label;
+    if (key !== 'new' && key !== 'ship') return label;
     if (b && b.round2) return label;
-    var lv = lotMine(code).filter(isLive); // จ่ายรอบ 1 แล้วแต่ร้านยังไม่สั่งของ = รอสั่งของ
+    var lv = lotMine(code).filter(isLive), n = arrival(lv); // ของถึงไทยแล้ว (รอยอดรอบ 2) ให้ป้ายบอกว่าถึงแล้ว; ยังอยู่ระหว่างทางใช้ป้ายเดิม
+    if (n.partial) return 'ถึงไทยบางส่วน';
+    if (n.arrived) return 'ถึงไทยแล้ว';
     return lv.length && lv.every(function (o) { return o.status === 'รับออเดอร์'; }) ? 'รอสั่งของ' : 'รอแจ้งยอดรอบ 2';
   }
   // ป้ายคืนเงิน: ร้านโอนคืนแล้ว = คืนเงินแล้ว, ยังไม่โอน = รอร้านโอนคืน (ตรงกับรายการในแท็บคืนเงิน)

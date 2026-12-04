@@ -1371,3 +1371,6 @@ label:has(> .slip-input:focus-visible) { outline: 3px solid var(--ink); outline-
 .buyblock .bb-pay { box-shadow: 0 0 0 3px rgba(242,193,78,.25); }
 .brand .brand-paw { background: #F2C14E; }
 .dv .arr { padding: 0 0 10px; }
+.dv-top { margin: -4px 0 14px; }
+.dv.dv-top .bx-go { margin-top: 0; }
+.dv.dv-top .bx-go ~ .bx-go { margin-top: 10px; }

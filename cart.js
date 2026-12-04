@@ -30,8 +30,8 @@ function mergeOrderLines(rows) {
   var out = [];
   var index = {};
   rows.forEach(function (r) {
-    var k = JSON.stringify([r.preorderCode, r.productId, r.productName, r.option, r.status]);
-    if (index[k] === undefined) { index[k] = out.length; out.push({ preorderCode: r.preorderCode, productId: r.productId, productName: r.productName, option: r.option, status: r.status, priceThb: r.priceThb, imageUrl: r.imageUrl || '', optionImageUrl: r.optionImageUrl || '', canCancel: !!r.canCancel, at: r.at || null, etaAt: r.etaAt || '', closeAt: r.closeAt || '', qty: 0 }); }
+    var k = JSON.stringify([r.preorderCode, r.productId, r.productName, r.option, r.status, r.boxNo || '']);
+    if (index[k] === undefined) { index[k] = out.length; out.push({ preorderCode: r.preorderCode, productId: r.productId, productName: r.productName, option: r.option, status: r.status, priceThb: r.priceThb, imageUrl: r.imageUrl || '', optionImageUrl: r.optionImageUrl || '', canCancel: !!r.canCancel, at: r.at || null, etaAt: r.etaAt || '', closeAt: r.closeAt || '', boxNo: r.boxNo || '', boxState: r.boxState || '', qty: 0 }); }
     out[index[k]].qty += r.qty;
     if (r.at && (!out[index[k]].at || r.at > out[index[k]].at)) out[index[k]].at = r.at;
   });
@@ -95,7 +95,8 @@ function filterMyOrders(lines, billing, tab) {
   return sortNewestFirst(lines).filter(function (l) {
     // รายการอยู่แท็บเดียว: พรีที่มียอดค้าง (และรายการยังไม่ยกเลิก/คืนเงิน) อยู่ "ที่ต้องชำระ" หรือ "รอตรวจสอบ" เท่านั้น
     var live = l.status !== 'ยกเลิก' && l.status !== 'คืนเงิน';
-    var pay = live ? st[l.preorderCode] : undefined;
+    // ชิ้นที่อยู่ในกล่องส่งแล้ว ใช้สถานะการชำระของกล่อง
+    var pay = !live ? undefined : l.boxState === 'pay' || l.boxState === 'verify' ? l.boxState : st[l.preorderCode];
     if (tab === 'pay' || tab === 'verify') return pay === tab;
     return !pay && lineTab(l, billing) === tab;
   });
@@ -103,6 +104,7 @@ function filterMyOrders(lines, billing, tab) {
 
 // แท็บของรายการ: ชำระรอบ 1 แล้วแต่ร้านยังไม่ได้กด "สั่งของแล้ว" (ยังเป็นรับออเดอร์) ไม่ควรอยู่ "รอแจ้งยอด" -> ไปที่ต้องจัดส่ง (หัวข้อ "ชำระแล้ว รอร้านสั่งของ")
 function lineTab(l, billing) {
+  if (l.boxState) return orderTabOf(l.status);
   if (l.status === 'รับออเดอร์') {
     var b = billing.filter(function (x) { return x.preorderCode === l.preorderCode; })[0];
     if (b && b.round1 && b.round1.paid) return 'ship';

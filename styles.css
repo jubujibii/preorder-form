@@ -1374,3 +1374,5 @@ label:has(> .slip-input:focus-visible) { outline: 3px solid var(--ink); outline-
 .dv-top { margin: -4px 0 14px; }
 .dv.dv-top .bx-go { margin-top: 0; }
 .dv.dv-top .bx-go ~ .bx-go { margin-top: 10px; }
+#app > .refundbox { margin: 0 0 12px; }
+#app > .refundbox::after { display: none; }

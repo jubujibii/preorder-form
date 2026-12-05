@@ -1376,3 +1376,21 @@ label:has(> .slip-input:focus-visible) { outline: 3px solid var(--ink); outline-
 .dv.dv-top .bx-go ~ .bx-go { margin-top: 10px; }
 #app > .refundbox { margin: 0 0 12px; }
 #app > .refundbox::after { display: none; }
+/* ยอดรอบ 2 แยกกล่องจากยอดรอบ 1 */
+.r2card .r2-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.r2card .r2-head .dtitle { margin: 0; }
+.r2card .pay-due { margin: 6px 0 4px; }
+.r2-lots { margin: 4px 0; font-size: 13px; color: var(--muted); }
+.r2card .bx-go { margin-top: 10px; }
+
+.r1-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.r1-head .dtitle { margin: 0; }
+.r1-head { margin-bottom: 12px; }
+.r1-due { margin: -4px 0 10px; }
+.r1pay .bx-go { margin: 12px 0 0; background: var(--accent-dark); color: var(--on-accent); }
+.r1pay .bx-go.is-sent { background: var(--accent-soft); color: var(--accent-dark); }
+/* ยอดรอบ 1 ที่จ่ายแล้ว พับเหลือยอดกับปุ่มดูรายการ */
+.fold-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--muted); }
+.fold-sum b { color: var(--ink); font-size: 15px; }
+.fold-sum button { border: 0; background: none; color: var(--accent-dark); font: inherit; font-size: 13px; font-weight: 600; min-height: 44px; padding: 0 0 0 8px; cursor: pointer; }
+.r1fold .r1-head { margin-bottom: 0; border-bottom: 0; padding-bottom: 0; }

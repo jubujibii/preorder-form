@@ -116,20 +116,13 @@
     var lines = mergeOrderLines(d.orders).filter(function (o) { return nos.indexOf(o.boxNo) >= 0; });
     var pieces = lines.reduce(function (n, o) { return n + o.qty; }, 0), lots = [];
     lines.forEach(function (o) { if (lots.indexOf(o.preorderCode) < 0) lots.push(o.preorderCode); });
-    var rows = boxes.map(function (box) {
-      return box.items.map(function (it) {
-        var ls = lines.filter(function (o) { return o.boxNo === box.boxNo && sameCode(o.productId, it.productId); }), first = ls[0] || {};
-        var qty = ls.reduce(function (n, o) { return n + o.qty; }, 0);
-        var opts = ls.filter(function (o) { return o.option; }).map(function (o) { return o.option + ' × ' + o.qty; }).join(', ');
-        return '<div class="bx-row"><span>' + esc(first.productName || it.productId) + ' × ' + qty + (opts ? '<small class="bx-opt">' + esc(opts) + '</small>' : '') + '</span><b>' + baht(it.importSatang) + '</b></div>';
-      }).join('');
-    }).join('');
+    var rows = importRows(d, boxes);
     var importSum = boxes.reduce(function (n, b) { return n + b.importSatang; }, 0), shipSum = boxes.reduce(function (n, b) { return n + b.shipSatang; }, 0);
     var inp = '<input type="file" accept="image/*" class="slip-input" data-slip="' + esc(sk) + '"' + (busy ? ' disabled' : '') + '>';
     var act = !due.length
       ? '<div class="slip-done">✓ ส่งสลิปแล้ว · รอร้านตรวจสอบ<small>' + esc(closeText(boxes[0].slipAt)) + '</small></div><label class="slip-redo' + (busy ? ' is-busy' : '') + '">' + (busy ? '<span class="spin"></span>กำลังส่งสลิป…' : 'ส่งผิด? แนบสลิปใหม่') + inp + '</label>'
       : (partial && !S.slipErr[sk] ? '<p class="dv-note">ร้านได้รับสลิปของ ' + esc(sent.map(function (b) { return b.boxNo; }).join(', ')) + ' แล้ว แนบรูปเดิมอีกครั้ง ไม่ต้องโอนเพิ่ม</p>' : '') + payInfoBox(d.paymentInfo) + '<label class="btn slip-btn' + (busy ? ' is-busy' : '') + '">' + (busy ? '<span class="spin"></span>กำลังส่งสลิป…' : 'แนบสลิป · ' + baht(total)) + inp + '</label>';
-    return '<section class="bxcard" aria-label="ถึงไทยพร้อมส่ง ' + esc(nos.join(', ')) + '"><div class="bx-head"><h2>ถึงไทยพร้อมส่ง</h2><span class="stage s-' + (due.length ? 'pay' : 'verify') + '">' + (due.length ? 'รอชำระ' : 'รอตรวจสอบ') + '</span></div>' +
+    return '<section class="bxcard" aria-label="ถึงไทยพร้อมส่ง ' + esc(nos.join(', ')) + '"><div class="bx-head"><h2>ยอดรอบ 2 (ค่านำเข้า)</h2><span class="stage s-' + (due.length ? 'pay' : 'verify') + '">' + (due.length ? 'รอชำระ' : 'รอตรวจสอบ') + '</span></div>' +
       '<div class="bx-meta"><span>' + esc(nos.join(', ')) + ' · ' + pieces + ' ชิ้น</span>' + (dueAt ? '<span class="pay-due' + (urgent ? ' urgent' : '') + '">' + duePrefix(dueAt) + esc(dueText(dueAt)) + '</span>' : '') + '</div>' +
       (lots.length ? '<p class="bx-lots">Lot ' + esc(lots.join(', ')) + '</p>' : '') +
       '<div class="bx-sec">ค่านำเข้า</div>' + rows +
@@ -200,10 +193,97 @@
         (g.box && g.box.tracking ? trackRows(g.box) : '') + '</div>';
     }).join('') + '</section>';
   }
-  // ปุ่มชำระเงินของกล่องใน Lot นี้ที่ยังไม่ปิดยอด: อยู่ต่อจากยอดรวมในหน้ารายละเอียด (ดูรายการก่อนแล้วค่อยจ่าย)
+  function roundTag(r) { return r.paid ? ['done', 'จ่ายแล้ว'] : r.slipAt ? ['verify', 'รอตรวจสอบ'] : ['pay', 'รอชำระ']; }
+  function dueHtml(iso) {
+    if (!iso) return '';
+    var urgent = new Date(iso).getTime() - Date.now() < 24 * 3600 * 1000;
+    return '<span class="pay-due' + (urgent ? ' urgent' : '') + '">' + duePrefix(iso) + esc(dueText(iso)) + '</span>';
+  }
+  // ปุ่มจ่ายรอบ 1 ใต้ยอดรวม: รูปแบบเดียวกับรอบ 2 กดแล้วไปหน้ารายละเอียดการโอน
+  function round1Button(r, code) {
+    if (r.paid) return '';
+    return '<div class="dv r1pay"><button type="button" class="btn block bx-go' + (r.slipAt ? ' is-sent' : '') + '" data-act="box-open" data-no="R1:' + esc(code) + '">' + (r.slipAt ? 'ดูรายละเอียดการโอน' : 'ชำระเงิน ' + baht(r.totalSatang)) + '</button></div>';
+  }
+  // หน้ารายละเอียดการโอนรอบ 1 (ค่าสินค้า + ส่งในจีน) หน้าตาเดียวกับรอบ 2
+  function round1Card(d, code) {
+    var bd = (d.billing || []).filter(function (x) { return x.preorderCode === code; })[0], r = bd && bd.round1;
+    if (!r) return '<p class="muted center">ไม่พบยอดนี้</p>';
+    var lines = lotMine(code).filter(isLive), pieces = 0, goods = 0;
+    var rows = lines.map(function (o) {
+      pieces += o.qty;
+      var sum = (o.priceThb || 0) * o.qty * 100;
+      goods += sum;
+      return amountRow([o], o.productName, baht((o.priceThb || 0) * 100) + ' × ' + o.qty, sum);
+    }).join('');
+    var sk = code + '|1', busy = S.slipBusy === sk, tag = roundTag(r);
+    var inp = '<input type="file" accept="image/*" class="slip-input" data-slip="' + esc(sk) + '"' + (busy ? ' disabled' : '') + '>';
+    var act = r.paid ? '' : r.slipAt
+      ? '<div class="slip-done">✓ ส่งสลิปแล้ว · รอร้านตรวจสอบ<small>' + esc(closeText(r.slipAt)) + '</small></div><label class="slip-redo' + (busy ? ' is-busy' : '') + '">' + (busy ? '<span class="spin"></span>กำลังส่งสลิป…' : 'ส่งผิด? แนบสลิปใหม่') + inp + '</label>'
+      : payInfoBox(d.paymentInfo) + '<label class="btn slip-btn' + (busy ? ' is-busy' : '') + '">' + (busy ? '<span class="spin"></span>กำลังส่งสลิป…' : 'แนบสลิป · ' + baht(r.totalSatang)) + inp + '</label>';
+    return '<section class="bxcard" aria-label="ยอดรอบ 1"><div class="bx-head"><h2>ยอดรอบ 1 (ค่าสินค้า)</h2><span class="stage s-' + tag[0] + '">' + tag[1] + '</span></div>' +
+      '<div class="bx-meta"><span>Lot ' + esc(code) + ' · ' + pieces + ' ชิ้น</span>' + (!r.paid && !r.slipAt ? dueHtml(r.dueAt) : '') + '</div>' +
+      '<div class="bx-sec">ค่าสินค้า</div>' + rows +
+      (goods > 0 && r.totalSatang > goods ? '<div class="bx-row sum"><span>ค่าสินค้ารวม</span><b>' + baht(goods) + '</b></div><div class="bx-row"><span>ค่าส่งในจีน</span><b>' + baht(r.totalSatang - goods) + '</b></div>' : '') +
+      '<div class="bx-total"><span>ยอดโอน</span><strong>' + baht(r.totalSatang) + '</strong></div>' +
+      (S.slipErr[sk] && !busy ? '<div class="slip-fail" role="alert"><strong>⚠ แนบสลิปไม่สำเร็จ</strong><span>' + esc(S.slipErr[sk]) + '</span></div>' : '') + act + '</section>';
+  }
+  function round1FoldBar(r, code, count, open) {
+    return '<div class="fold-sum"><span>ชำระแล้ว <b>' + baht(r.totalSatang) + '</b></span><button type="button" data-act="r1-toggle" data-code="' + esc(code) + '" aria-expanded="' + open + '">' + (open ? 'ซ่อนรายการ ⌃' : 'ดูรายการ (' + count + ') ⌄') + '</button></div>';
+  }
+  // หัวกล่องรายการของ Lot ที่แจ้งยอดรอบ 1 แล้ว: ชื่อยอด + ป้ายสถานะการจ่าย
+  function round1Head(r) {
+    var t = roundTag(r);
+    return '<div class="r1-head"><h2 class="dtitle">ยอดรอบ 1 (ค่าสินค้า)</h2><span class="stage s-' + t[0] + '">' + t[1] + '</span></div>' + (!r.paid && !r.slipAt && r.dueAt ? '<div class="r1-due">' + dueHtml(r.dueAt) + '</div>' : '');
+  }
+  // แถวสินค้าในยอดต่าง ๆ ใช้หน้าตาเดียวกับกล่องรายการสินค้า: รูป ชื่อ ตัวเลือก จำนวน ป้ายสถานะ ราคาชิดขวา
+  function amountRow(ls, name, unit, satang) {
+    var first = ls[0] || {}, u = first.optionImageUrl || first.imageUrl;
+    var img = u ? '<img class="pimg my-pimg" src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
+    var opts = ls.filter(function (o) { return o.option; });
+    var title = opts.length === 1 && ls.length === 1 ? '<div class="dsmall">' + esc(name) + '</div><div class="dname dopt">' + esc(opts[0].option) + '</div>'
+      : '<div class="dname">' + esc(name) + '</div>' + (opts.length ? '<div class="dsmall">' + esc(opts.map(function (o) { return o.option + ' × ' + o.qty; }).join(', ')) + '</div>' : '');
+    return '<div class="drow">' + img + '<div class="dbody">' + title + '<div class="dunit">' + esc(unit) + '</div>' + (first.status ? itemTag(first, false) : '') + '</div><div class="dprice">' + baht(satang) + '</div></div>';
+  }
+  // "฿ต่อชิ้น × จำนวน" แบบเดียวกับรายการสินค้า; ค่านำเข้าปัดรายสินค้า ถ้าหารไม่ลงตัวบอกว่าเป็นค่าเฉลี่ย
+  function unitText(satang, qty) {
+    if (!qty) return '× 0';
+    var each = satang / qty;
+    return (each % 1 === 0 ? baht(each) : 'เฉลี่ย ' + baht(Math.round(each))) + ' × ' + qty;
+  }
+  // ค่านำเข้ารายสินค้าของกล่อง (ใช้ในกล่องยอดรอบ 2)
+  function importRows(d, boxes) {
+    var all = mergeOrderLines(d.orders);
+    return boxes.map(function (box) {
+      return box.items.map(function (it) {
+        var ls = all.filter(function (o) { return o.boxNo === box.boxNo && sameCode(o.productId, it.productId); }), first = ls[0] || {};
+        var qty = ls.reduce(function (n, o) { return n + o.qty; }, 0);
+        return amountRow(ls, first.productName || it.productId, unitText(it.importSatang, qty), it.importSatang);
+      }).join('');
+    }).join('');
+  }
+  // กล่อง "ยอดรอบ 2" ของ Lot: แยกจากยอดรอบ 1 บอกที่มาของยอด กำหนดโอน และปุ่มของตัวเอง
   function boxPayCard(d, lines) {
-    var open = openBoxes(d).filter(function (b) { return !b.tracking && lines.some(function (o) { return o.boxNo === b.boxNo; }); });
-    return open.length ? '<div class="dv dv-top">' + payButtons(open) + '</div>' : '';
+    var mine = (d.boxes || []).filter(function (b) { return lines.some(function (o) { return o.boxNo === b.boxNo; }); });
+    var groups = [
+      { key: 'pay', label: 'รอชำระ', list: mine.filter(function (b) { return !b.paid && !b.tracking && !b.slipAt; }) },
+      { key: 'verify', label: 'รอตรวจสอบ', list: mine.filter(function (b) { return !b.paid && !b.tracking && b.slipAt; }) },
+      { key: 'done', label: 'จ่ายแล้ว', list: mine.filter(function (b) { return b.paid || b.tracking; }) },
+    ];
+    return groups.map(function (g) {
+      if (!g.list.length) return '';
+      var imp = g.list.reduce(function (n, b) { return n + b.importSatang; }, 0), ship = g.list.reduce(function (n, b) { return n + b.shipSatang; }, 0);
+      var due = g.key === 'pay' ? g.list.map(function (b) { return b.dueAt; }).filter(Boolean).sort()[0] : '';
+      var urgent = due && new Date(due).getTime() - Date.now() < 24 * 3600 * 1000;
+      var lots = [];
+      mergeOrderLines(d.orders).forEach(function (o) { if (g.list.some(function (b) { return b.boxNo === o.boxNo; }) && lots.indexOf(o.preorderCode) < 0) lots.push(o.preorderCode); });
+      return '<section class="dcard dv r2card"><div class="r2-head"><h2 class="dtitle">ยอดรอบ 2 (ค่านำเข้า)</h2><span class="stage s-' + g.key + '">' + g.label + '</span></div>' +
+        (due ? '<span class="pay-due' + (urgent ? ' urgent' : '') + '">' + duePrefix(due) + esc(dueText(due)) + '</span>' : '') +
+        (lots.length > 1 ? '<p class="r2-lots">ยอดนี้รวม Lot ' + esc(lots.join(', ')) + '</p>' : '') +
+        '<div class="bx-sec">ค่านำเข้า</div>' + importRows(d, g.list) +
+        '<div class="bx-row sum"><span>ค่านำเข้ารวม</span><b>' + baht(imp) + '</b></div><div class="bx-row"><span>ค่าส่งในไทย</span><b>' + baht(ship) + '</b></div>' +
+        '<div class="bx-total"><span>' + (g.key === 'done' ? 'ยอดที่ชำระ' : g.key === 'verify' ? 'ยอดที่โอน' : 'ยอดที่ต้องชำระ') + '</span><strong>' + baht(imp + ship) + '</strong></div>' +
+        (g.key === 'done' ? '' : payButtons(g.list)) + '</section>';
+    }).join('');
   }
   // ยอดค้างทุกยอดเลยกำหนดหรือแค่บางยอด (แบนเนอร์ต้องไม่ทำให้เข้าใจว่าเลยกำหนดทั้งก้อน)
   function allOverdue(d) {
@@ -993,6 +1073,7 @@
     box: function () {
       var d = S.my;
       if (!d) return SCREENS.loading();
+      if (String(S.boxNo).indexOf('R1:') === 0) return errBanner() + round1Card(d, S.boxNo.slice(3)) + '<button class="btn block" data-act="detail-back">กลับ</button>';
       var nos = String(S.boxNo).split(',');
       if (nos.length > 1) {
         var group = (d.boxes || []).filter(function (x) { return nos.indexOf(x.boxNo) >= 0; });
@@ -1048,7 +1129,7 @@
       // รอบที่ยังไม่จ่ายและยังไม่แนบสลิป: การ์ดเดียว (ยอด + กำหนดโอน + บัญชี) และปุ่มแนบสลิปติดล่าง ตาม Design หน้า 38
       var primary = null, primaryHtml = '', payBar = '';
       if (!ended && !deadTab && bd) {
-        [[1, bd.round1], [2, bd.round2]].some(function (x) { if (x[1] && !x[1].paid && !x[1].slipAt) { primary = { n: x[0], r: x[1] }; return true; } return false; });
+        [[2, bd.round2]].some(function (x) { if (x[1] && !x[1].paid && !x[1].slipAt) { primary = { n: x[0], r: x[1] }; return true; } return false; });
         if (primary) {
           var pr = primary.r, psk = code + '|' + primary.n, pbusy = S.slipBusy === psk;
           var pUrgent = pr.dueAt && new Date(pr.dueAt).getTime() - Date.now() < 24 * 3600 * 1000;
@@ -1059,14 +1140,19 @@
       }
       var splitHtml = !ended && !deadTab && bd && bd.round1 && goodsTotal > 0 && bd.round1.totalSatang > goodsTotal ? '<div class="pay-split dsplit"><div><span>ค่าสินค้า (' + live.length + ' รายการ)</span><b>' + baht(goodsTotal) + '</b></div><div><span>ค่าส่งในจีน</span><b>' + baht(bd.round1.totalSatang - goodsTotal) + '</b></div></div>' : '';
       var boxed = !deadTab && lotHasBox(live);
-      return refundCard + (boxed ? '' : arrivalBar(mine) + (function () { var t = lotTimeline(live, lotPaid(d.billing, code)); return t ? '<section class="dcard dtl">' + t + '</section>' : ''; })()) +
+      // จ่ายรอบ 1 แล้วและมียอดรอบ 2: พับรอบ 1 ไว้ ให้เหลือยอดที่ต้องจัดการยอดเดียว
+      var r1Fold = !!(boxed && !ended && bd && bd.round1 && bd.round1.paid && boxPayCard(d, live));
+      var r1Open = !r1Fold || !!(S.r1Open && S.r1Open[code]);
+      // แถบสถานะ 4 ขั้นอยู่บนสุดทุก Lot (Lot ที่มีกล่อง: แถบจำนวนชิ้นที่ถึงอยู่ในการจัดส่งแล้ว)
+      return refundCard + (boxed ? '' : arrivalBar(mine)) + (function () { var t = lotTimeline(live, lotPaid(d.billing, code)); return t ? '<section class="dcard dtl">' + t + '</section>' : ''; })() +
         (function () {
           if (ended) return '';
           var pb = billHtml(d, code, live, goodsTotal, true, true, primary ? primary.n : 0);
           return (primaryHtml || pb) ? '<section class="dpay">' + primaryHtml + pb + '</section>' : '';
         })() +
-        '<section class="dcard"><h2 class="dtitle">' + (deadTab === 'ยกเลิก' ? 'รายการที่ยกเลิก' : deadTab ? 'รายการที่คืนเงิน' : 'รายการสินค้า') + ' (' + live.length + ' รายการ)</h2>' + rows +
-        splitHtml + '<div class="lotfoot"><span>รวม ' + live.length + ' รายการ (' + pieces + ' ชิ้น)</span><span class="lf-r">' + (deadTab === 'ยกเลิก' ? 'ยอดที่ยกเลิก' : deadTab ? 'ยอดที่คืนเงิน' : 'ยอดรวม') + ' <strong>' + baht(total) + '</strong></span></div></section>' +
+        '<section class="dcard' + (r1Fold ? ' r1fold' : '') + '">' + (!ended && !deadTab && bd && bd.round1 ? round1Head(bd.round1) : '<h2 class="dtitle">' + (deadTab === 'ยกเลิก' ? 'รายการที่ยกเลิก' : deadTab ? 'รายการที่คืนเงิน' : 'รายการสินค้า') + ' (' + live.length + ' รายการ)</h2>') + (r1Fold ? round1FoldBar(bd.round1, code, live.length, r1Open) : '') +
+        (r1Open ? rows +
+        splitHtml + '<div class="lotfoot"><span>รวม ' + live.length + ' รายการ (' + pieces + ' ชิ้น)</span><span class="lf-r">' + (deadTab === 'ยกเลิก' ? 'ยอดที่ยกเลิก' : deadTab ? 'ยอดที่คืนเงิน' : 'ยอดรวม') + ' <strong>' + baht(total) + '</strong></span></div>' + (!ended && !deadTab && bd && bd.round1 ? round1Button(bd.round1, code) : '') : '') + '</section>' +
         (boxed ? boxPayCard(d, live) : '') +
         deadSecs +
         (me && (me.recipientName || me.phone || me.address) ? '<section class="dcard"><h2 class="dtitle">ข้อมูลจัดส่ง</h2>' +
@@ -1362,7 +1448,7 @@
         if (b && live.length) {
                     [['รอบ 1', b.round1, 1], ['รอบ 2', b.round2, 2]].forEach(function (x) {
             var r = x[1];
-            if (!r || (onlyUnpaid && r.paid) || skipRound === x[2]) return;
+            if (!r || (onlyUnpaid && (r.paid || x[2] === 1)) || skipRound === x[2]) return; // หน้ารายละเอียด: รอบ 1 จ่ายผ่านปุ่มในกล่องรายการ
             if (!onlyUnpaid && !r.paid && r.slipAt) return; // รอตรวจสอบ: ในรายการแสดงแบบย่อ (ป้าย + ดูรายละเอียด) รายละเอียดสลิปอยู่ในหน้ารายละเอียด
             var sk = code + '|' + x[2];
             var dueUrgent = r.dueAt && new Date(r.dueAt).getTime() - Date.now() < 24 * 3600 * 1000;
@@ -1692,6 +1778,7 @@
     else if (act === 'copy-track') { copyText(t.getAttribute('data-no'), 'คัดลอกเลขพัสดุแล้ว ✓'); }
     else if (act === 'copy-acct') { var pi = (S.my && S.my.paymentInfo) || ''; var m = pi.match(/\d[\d\- ]{6,}\d/); copyText(m ? m[0].replace(/[\s-]/g, '') : pi, m ? 'คัดลอกเลขบัญชีแล้ว ✓' : 'คัดลอกข้อมูลชำระเงินแล้ว ✓'); }
     else if (act === 'my-retry') { showMy(); }
+    else if (act === 'r1-toggle') { var fc = t.getAttribute('data-code'); S.r1Open = S.r1Open || {}; S.r1Open[fc] = !S.r1Open[fc]; keepScroll(); }
     else if (act === 'more-tabs') { S.myMore = !S.myMore; keepScroll(); }
     else if (act === 'pay-detail') { var pc = t.getAttribute('data-code'); S.payDetail[pc] = !S.payDetail[pc]; keepScroll(); }
     else if (act === 'cat') { var cc = t.getAttribute('data-code'); S.cat[cc] = t.getAttribute('data-cat') || ''; keepScroll(); scrollToLotTop(cc); }

@@ -103,6 +103,8 @@
     if (!partial) return '';
     return ARRIVED_SET[o.status] ? '<span class="itag ready">ถึงไทยแล้ว</span>' : '<span class="itag wait">ยังไม่ถึงไทย</span>';
   }
+  // ชีตอาจตัดเลข 0 หน้ารหัสสินค้าที่เป็นตัวเลขล้วน (041102 -> 41102) ต้องยังจับคู่กันได้
+  function sameCode(a, b) { function n(v) { v = String(v); return /^\d+$/.test(v) ? v.replace(/^0+/, '') : v; } return n(a) === n(b); }
   function boxCard(d, box) { return groupBoxCard(d, [box]); }
   // หน้าจ่ายเงินรูปแบบเดียวทุกกรณี (กล่องเดียว หลายกล่อง กล่องรวมหลาย Lot): ค่านำเข้ารายสินค้า ค่าส่งในไทย ยอดโอน แนบสลิปใบเดียว
   function groupBoxCard(d, boxes) {
@@ -116,7 +118,7 @@
     lines.forEach(function (o) { if (lots.indexOf(o.preorderCode) < 0) lots.push(o.preorderCode); });
     var rows = boxes.map(function (box) {
       return box.items.map(function (it) {
-        var ls = lines.filter(function (o) { return o.boxNo === box.boxNo && o.productId === it.productId; }), first = ls[0] || {};
+        var ls = lines.filter(function (o) { return o.boxNo === box.boxNo && sameCode(o.productId, it.productId); }), first = ls[0] || {};
         var qty = ls.reduce(function (n, o) { return n + o.qty; }, 0);
         var opts = ls.filter(function (o) { return o.option; }).map(function (o) { return o.option + ' × ' + o.qty; }).join(', ');
         return '<div class="bx-row"><span>' + esc(first.productName || it.productId) + ' × ' + qty + (opts ? '<small class="bx-opt">' + esc(opts) + '</small>' : '') + '</span><b>' + baht(it.importSatang) + '</b></div>';
